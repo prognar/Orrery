@@ -2,6 +2,12 @@
 
 All notable changes to Orrery. Versions follow [semantic versioning](https://semver.org): while Orrery is pre-1.0, a minor bump (0.**x**.0) can add features or change settings, and a patch bump (0.x.**y**) only fixes things.
 
+## [0.4.1] - 2026-11-30
+
+### Fixed
+- A mounted ISO or virtual disk on a Windows PC showed as a nameless drive that was 100% full, turning the planet red. Virtual and read-only drives (ISOs, VHDs, optical, squashfs/snap images) are now ignored, and drive names are cleaned up.
+- Glances: a disk mounted twice (bind mounts, log2ram on a Pi) is listed once.
+
 ## [0.4.0] - 2026-11-24
 
 ### Added
@@ -72,6 +78,7 @@ All notable changes to Orrery. Versions follow [semantic versioning](https://sem
 
 First public release: automatic discovery with 46 service templates, the first-run setup wizard, the Setup screen, Orbit, Pulse, Vaults, Chronicle, Manifest, Broadcast and Network views.
 
+[0.4.1]: https://github.com/prognar/Orrery/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/prognar/Orrery/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/prognar/Orrery/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/prognar/Orrery/compare/v0.2.0...v0.2.1

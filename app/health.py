@@ -10,6 +10,8 @@ detect() is called when a server is scanned; read() is cached for a few seconds.
 import errno, json, re, socket, time, urllib.parse, urllib.request
 
 UA = {"User-Agent": "orrery-health/1"}
+VIRTUAL_RX = re.compile(r"virtual|vhd|msft|iso|dvd|cd-?rom|/dev/loop|/dev/sr\d", re.I)
+READONLY_FS = {"iso9660", "udf", "squashfs", "cdfs", "overlay", "tmpfs", "devtmpfs"}
 LHM_PORT, GLANCES_PORT, NETDATA_PORT = 8085, 61208, 19999
 _cache = {}
 
@@ -123,7 +125,11 @@ def _lhm(addr, h):
             t = find(temps, [r"^DIMM"], False)
             if t is not None: out["dimmT"] = max(out.get("dimmT") or 0, t)
         elif "hdd" in img or "nvme" in img or "ssd" in img:
-            out["disks"].append({"name": txt[:30], "t": find(temps, [r"composite", r"^Temperature$"]),
+            name = txt.replace("\x00", "").strip()
+            if not name or VIRTUAL_RX.search(name):
+                continue                               # a mounted ISO or virtual disk: always "full", says nothing
+            t = find(temps, [r"composite", r"^Temperature$"])
+            out["disks"].append({"name": name[:30], "t": t if t else None,
                                  "tWarn": find(temps, [r"warning"], False), "used": find(load, [r"used space"], False),
                                  "act": find(load, [r"total activity"], False), "life": find(G.get("Levels", []), [r"^Life$"], False),
                                  "size": find(data, [r"total space"], False),                  # MiB
@@ -162,7 +168,13 @@ def _glances(addr, h):
     if core: out["cpuT"] = max(core)
     if gpu: out["gpuT"] = max(gpu)
     out["fans"] = [{"name": s.get("label", ""), "rpm": s["value"]} for s in S if s.get("type") == "fan_speed" and s.get("value")]
+    seen = set()
     for f in opt("/fs") or []:
+        if f.get("device_name") in seen:
+            continue                                   # the same disk mounted twice (bind mounts, log2ram)
+        seen.add(f.get("device_name"))
+        if str(f.get("fs_type", "")).lower() in READONLY_FS or VIRTUAL_RX.search(str(f.get("device_name", ""))):
+            continue                                   # ISOs, snaps, squashfs images: always full by design
         if (f.get("size") or 0) > 2 ** 30:
             out["disks"].append({"name": f.get("mnt_point") or f.get("device_name"), "used": f.get("percent"), "size": f["size"] / 1048576, "read": 0, "write": 0})
     io = opt("/diskio") or []
